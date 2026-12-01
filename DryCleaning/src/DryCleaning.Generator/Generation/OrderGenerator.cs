@@ -9,13 +9,12 @@ namespace DryCleaning.Generator.Generation;
 public static class OrderGenerator
 {
     /// <summary>
-    /// Правила заполнения заказа. В начальных данных сервера клиенты 1-10 и изделия 1-20.
-    /// Диапазоны взяты чуть шире, чтобы часть заказов ссылалась на несуществующие записи
-    /// и сервер отклонял их при проверке
+    /// Правила заполнения заказа. Идентификаторы клиентов и изделий
+    /// берутся из диапазонов начальных данных сервера
     /// </summary>
     private static readonly Faker<OrderCreateDto> _faker = new Faker<OrderCreateDto>()
-        .RuleFor(order => order.ClientId, faker => faker.Random.Int(1, 12))
-        .RuleFor(order => order.ItemId, faker => faker.Random.Int(1, 22))
+        .RuleFor(order => order.ClientId, faker => faker.Random.Int(1, 10))
+        .RuleFor(order => order.ItemId, faker => faker.Random.Int(1, 20))
         .RuleFor(order => order.ProcessingDays, faker => faker.Random.Int(1, 14));
 
     /// <summary>
