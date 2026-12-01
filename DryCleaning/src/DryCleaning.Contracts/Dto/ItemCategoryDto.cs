@@ -11,7 +11,7 @@ public class ItemCategoryDto
     /// </summary>
     public int CategoryId { get; set; }
     /// <summary>
-    /// Имя (называние) категории
+    /// Имя (название) категории
     /// </summary>
     public required string CategoryName { get; set; } 
     /// <summary>

@@ -35,7 +35,7 @@ public interface IItemCategoryService
     /// </summary>
     /// <param name="id">Идентификатор изменяемой категории</param>
     /// <param name="category">Новые данные категории</param>
-    /// <returns>Тrue — категория обновлена, False — иначе</returns>
+    /// <returns>True — категория обновлена, False — иначе</returns>
     /// <exception cref="ValidationException">Входные данные не прошли проверку</exception>
     public Task<bool> UpdateAsync(int id, ItemCategoryEditDto category);
 
@@ -43,7 +43,7 @@ public interface IItemCategoryService
     /// Удаляет категорию, если она не используется изделиями
     /// </summary>
     /// <param name="id">Идентификатор удаляемой категории</param>
-    /// <returns>Тrue - категория удалена, False - иначе</returns>
+    /// <returns>True - категория удалена, False - иначе</returns>
     /// <exception cref="CategoryHasItemsException">Категория используется изделиями</exception>
     public Task<bool> DeleteAsync(int id);
 
