@@ -57,7 +57,8 @@ public class OrderKafkaConsumer(
                     logger.LogInformation("Получена пачка из {Count} заказов из топика {Topic} (партиция {Partition}, смещение {Offset})",
                         result.Message.Value.Count, result.Topic, result.Partition.Value, result.Offset.Value);
 
-                    await SaveBatchAsync(result.Message.Value, stoppingToken);
+                    if (await SaveBatchAsync(result.Message.Value, stoppingToken))
+                        consumer.Commit(result);
                 }
                 catch (ConsumeException exception) when (!exception.Error.IsFatal)
                 {
@@ -98,7 +99,8 @@ public class OrderKafkaConsumer(
     /// </summary>
     /// <param name="batch">Пачка заказов</param>
     /// <param name="cancellationToken">Токен отмены</param>
-    private async Task SaveBatchAsync(IList<OrderCreateDto> batch, CancellationToken cancellationToken)
+    /// <returns>True - пачка обработана, False - при сохранении произошла ошибка</returns>
+    private async Task<bool> SaveBatchAsync(IList<OrderCreateDto> batch, CancellationToken cancellationToken)
     {
         // Сервис заказов и контекст базы живут в пределах области, поэтому на каждую пачку создаём свою
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -127,10 +129,12 @@ public class OrderKafkaConsumer(
             }
 
             logger.LogInformation("Пачка обработана: сохранено {Saved}, пропущено {Skipped}", saved, skipped);
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogError(exception, "Ошибка при сохранении пачки: сохранено {Saved} из {Count} заказов", saved, batch.Count);
+            return false;
         }
     }
 }

@@ -46,6 +46,7 @@ builder.Services.AddScoped<IItemService, ItemService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 
 // Потребитель Kafka: адрес брокера приходит от Aspire, чтение начинается с самого раннего непрочитанного сообщения
+// Автофиксация смещений отключена: потребитель фиксирует смещение сам, когда заказы записаны в базу
 builder.AddKafkaConsumer<Null, IList<OrderCreateDto>>("drycleaning-kafka",
     settings =>
     {
@@ -53,6 +54,7 @@ builder.AddKafkaConsumer<Null, IList<OrderCreateDto>>("drycleaning-kafka",
             ?? throw new KeyNotFoundException("В конфигурации не задана группа потребителей Kafka:ConsumerGroup");
         settings.Config.AutoOffsetReset = AutoOffsetReset.Earliest;
         settings.Config.AllowAutoCreateTopics = true;
+        settings.Config.EnableAutoCommit = false;
     },
     consumerBuilder => consumerBuilder.SetValueDeserializer(new OrderBatchDeserializer()));
 builder.Services.AddHostedService<OrderKafkaConsumer>();
