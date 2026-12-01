@@ -12,7 +12,7 @@ namespace DryCleaning.Infrastructure.Kafka;
 /// <summary>
 /// Фоновая служба: читает пачки заказов из топика Kafka
 /// и передаёт каждый заказ в сервис заказов для сохранения.
-/// Ошибки Kafka не останавливают приложение: API продолжает отвечать на запросы
+/// После ошибки служба ждёт и продолжает чтение, приложение при этом не останавливается
 /// </summary>
 /// <param name="configuration">Конфигурация приложения</param>
 /// <param name="consumer">Потребитель Kafka</param>
@@ -66,6 +66,14 @@ public class OrderKafkaConsumer(
 
                     await Task.Delay(_retryDelay, stoppingToken);
                 }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // Любая другая ошибка не должна прерывать цикл, иначе заказы перестанут приниматься
+                    logger.LogError(exception, "Ошибка при обработке сообщения из топика {Topic}. Повтор через {Delay} с",
+                        _topicName, _retryDelay.TotalSeconds);
+
+                    await Task.Delay(_retryDelay, stoppingToken);
+                }
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -74,8 +82,8 @@ public class OrderKafkaConsumer(
         }
         catch (Exception exception)
         {
-            // Необработанное исключение фоновой службы остановило бы всё приложение,
-            // поэтому прекращаем только чтение из Kafka
+            // Сюда попадает ошибка подписки на топик. Необработанное исключение фоновой службы
+            // остановило бы всё приложение, поэтому прекращаем только чтение из Kafka
             logger.LogError(exception, "Чтение из топика {Topic} прекращено из-за ошибки, заказы из Kafka больше не принимаются", _topicName);
         }
         finally
