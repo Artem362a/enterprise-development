@@ -22,7 +22,7 @@ public interface IClientRepository
     /// <returns>Клиент</returns>
     public Task<Client> AddAsync(Client client);
     /// <summary>
-    ///Обновляет данные клиента
+    /// Обновляет данные клиента
     /// </summary>
     /// <param name="client">Клиент с обновлёнными данными.</param>
     /// <returns>True - успешное обновление, False - в противном случае</returns>

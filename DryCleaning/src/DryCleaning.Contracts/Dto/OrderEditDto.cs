@@ -20,7 +20,7 @@ public class OrderEditDto
     [Range(1, int.MaxValue, ErrorMessage = "Неправильный идентификатор изделия")]
     public required int ItemId { get; set; }
     /// <summary>
-    /// Плановый срок обрработки изделия
+    /// Плановый срок обработки изделия
     /// </summary>
     [Required]
     [Range(1, int.MaxValue, ErrorMessage = "Срок обработки должен быть больше нуля")]

@@ -19,7 +19,7 @@ public class ItemCategoryDto
     /// </summary>
     public required CleaningType RecommendedCleaningType { get; set; }
     /// <summary>
-    ///Стоимость очистки
+    /// Стоимость очистки
     /// </summary>
     public required decimal Price { get; set; }
 }
