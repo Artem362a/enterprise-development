@@ -23,12 +23,35 @@ builder.AddProject<Projects.DryCleaning_Generator>("generator")
     .WithReference(kafka)
     .WaitFor(kafka);
 
-builder.AddProject<Projects.DryCleaning_Api>("api")
+// Адреса API и клиента фиксированы: клиент работает в браузере, не видит переменных окружения Aspire
+// и берёт адрес API из своего wwwroot/appsettings.json
+var api = builder.AddProject<Projects.DryCleaning_Api>("api", launchProfileName: "https")
+    .WithEndpoint("https", endpoint =>
+    {
+        endpoint.IsProxied = false;
+        endpoint.TargetPort = endpoint.Port;
+    })
     .WithEnvironment("Kafka__TopicName", kafkaTopic)
     .WithEnvironment("Kafka__ConsumerGroup", kafkaConsumerGroup)
     .WithReference(db)
     .WithReference(kafka)
     .WaitFor(db)
-    .WaitFor(kafka);
+    .WaitFor(kafka)
+    .WithHttpHealthCheck("/health", endpointName: "https");
+
+var client = builder.AddProject<Projects.DryCleaning_Client>("client", launchProfileName: "https")
+    .WithEndpoint("https", endpoint =>
+    {
+        endpoint.IsProxied = false;
+        endpoint.TargetPort = endpoint.Port;
+    })
+    .WithReference(api)
+    .WaitFor(api)
+    .WithExternalHttpEndpoints()
+    // API разрешает запросы только с https-адреса клиента, поэтому ссылку http в списке ресурсов не показываем
+    .WithUrlForEndpoint("http", url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly);
+
+// По этому адресу API разрешает запросы из браузера (CORS)
+api.WithEnvironment("Client__Origin", client.GetEndpoint("https"));
 
 builder.Build().Run();

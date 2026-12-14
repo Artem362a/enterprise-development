@@ -59,6 +59,14 @@ builder.AddKafkaConsumer<Null, IList<OrderCreateDto>>("drycleaning-kafka",
     consumerBuilder => consumerBuilder.SetValueDeserializer(new OrderBatchDeserializer()));
 builder.Services.AddHostedService<OrderKafkaConsumer>();
 
+// Клиент работает в браузере с другого адреса, поэтому API разрешает запросы с него. Адрес клиента передаёт AppHost
+var clientOrigin = builder.Configuration["Client:Origin"];
+if (!string.IsNullOrWhiteSpace(clientOrigin))
+{
+    builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+        policy.WithOrigins(clientOrigin).AllowAnyHeader().AllowAnyMethod()));
+}
+
 var app = builder.Build();
 
 // В режиме разработки применяем миграции при запуске: создаются таблицы и начальные данные
@@ -97,6 +105,11 @@ app.Use(async (context, next) =>
             context.Request.ContentType);
     }
 });
+
+if (!string.IsNullOrWhiteSpace(clientOrigin))
+{
+    app.UseCors();
+}
 
 app.MapControllers();
 
