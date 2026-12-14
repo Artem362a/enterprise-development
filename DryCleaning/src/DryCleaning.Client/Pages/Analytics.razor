@@ -1,0 +1,196 @@
+@page "/analytics"
+@inject ApiClient Api
+
+<PageTitle>Аналитика — Химчистка</PageTitle>
+
+<h1>Аналитика</h1>
+
+<div class="panel summary">
+    <section>
+        <h2 class="summary-label">Клиент, потративший больше всех</h2>
+        <StatusMessage State="_spenderState" />
+        @if (_topSpender is not null)
+        {
+            <p class="summary-value">@DisplayFormat.Money(_topSpender.TotalSpent)</p>
+            <p class="mb-1">@_topSpender.Client.FullName</p>
+            <p class="text-secondary small mb-0">Сумма выданных заказов по текущим ценам категорий.</p>
+        }
+        else if (_spenderState.IsBusy)
+        {
+            <p class="text-secondary mb-0" role="status">Загрузка…</p>
+        }
+        else if (_spenderState.Error is null)
+        {
+            <p class="text-secondary mb-0">Выданных заказов пока нет.</p>
+        }
+    </section>
+    <section>
+        <h2 class="summary-label">Самый долгий заказ</h2>
+        <StatusMessage State="_longestState" />
+        @if (_longest is not null)
+        {
+            <p class="summary-value">@DisplayFormat.Days(_longest.DurationDays)</p>
+            <p class="mb-0">@string.Join(", ", _longest.Clients.Select(client => client.FullName))</p>
+        }
+        else if (_longestState.IsBusy)
+        {
+            <p class="text-secondary mb-0" role="status">Загрузка…</p>
+        }
+        else if (_longestState.Error is null)
+        {
+            <p class="text-secondary mb-0">Завершённых заказов пока нет.</p>
+        }
+    </section>
+</div>
+
+<section class="d-flex flex-column gap-3 mt-3">
+    <h2>Топ-5 клиентов по числу заказов</h2>
+    <div class="d-flex flex-wrap align-items-end gap-2">
+        <div>
+            <label class="form-label" for="top-start">С даты</label>
+            <input id="top-start" type="date" class="form-control" @bind="_topStart" />
+        </div>
+        <div>
+            <label class="form-label" for="top-end">До даты (не включается)</label>
+            <input id="top-end" type="date" class="form-control" @bind="_topEnd" />
+        </div>
+        <button type="button" class="btn btn-primary" disabled="@_topState.IsBusy" @onclick="LoadTopClientsAsync">Показать</button>
+    </div>
+    <StatusMessage State="_topState" />
+    <DataTable Items="_topClients" IsLoading="_topState.IsBusy" EmptyText="За этот период заказов нет.">
+        <Header>
+            <th>Клиент</th>
+            <th>Телефон</th>
+            <th class="text-end">Заказов</th>
+        </Header>
+        <Row Context="client">
+            <td>@client.FullName</td>
+            <td class="text-nowrap">@client.PhoneNumber</td>
+            <td class="text-end">@client.ItemCount</td>
+        </Row>
+    </DataTable>
+</section>
+
+<section class="d-flex flex-column gap-3 mt-3">
+    <h2>Популярность категорий</h2>
+    <div class="d-flex flex-wrap align-items-end gap-2">
+        <div>
+            <label class="form-label" for="popularity-end">За год до даты (не включается)</label>
+            <input id="popularity-end" type="date" class="form-control" @bind="_popularityEnd" />
+        </div>
+        <button type="button" class="btn btn-primary" disabled="@_popularityState.IsBusy" @onclick="LoadPopularityAsync">Показать</button>
+    </div>
+    <StatusMessage State="_popularityState" />
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <h3 class="mb-2">Чаще всего</h3>
+            <DataTable Items="_popularity?.MostPopular" IsLoading="_popularityState.IsBusy" EmptyText="Категорий нет.">
+                <Header>
+                    <th>Категория</th>
+                    <th class="text-end">Изделий</th>
+                </Header>
+                <Row Context="category">
+                    <td>@category.CategoryName</td>
+                    <td class="text-end">@category.ItemCount</td>
+                </Row>
+            </DataTable>
+        </div>
+        <div class="col-lg-6">
+            <h3 class="mb-2">Реже всего</h3>
+            <DataTable Items="_popularity?.LeastPopular" IsLoading="_popularityState.IsBusy" EmptyText="Категорий нет.">
+                <Header>
+                    <th>Категория</th>
+                    <th class="text-end">Изделий</th>
+                </Header>
+                <Row Context="category">
+                    <td>@category.CategoryName</td>
+                    <td class="text-end">@category.ItemCount</td>
+                </Row>
+            </DataTable>
+        </div>
+    </div>
+</section>
+
+<p class="text-secondary small mb-0">Отменённые заказы в рейтингах не учитываются.</p>
+
+@code {
+    // У каждого блока своё состояние: ошибка одного запроса не мешает остальным
+    private readonly RequestState _topState = new();
+    private readonly RequestState _spenderState = new();
+    private readonly RequestState _longestState = new();
+    private readonly RequestState _popularityState = new();
+
+    private List<TopClientDto>? _topClients;
+    private TopSpenderDto? _topSpender;
+    private LongestProcessingDto? _longest;
+    private CategoryPopularityDto? _popularity;
+
+    private DateOnly? _topStart;
+    private DateOnly? _topEnd;
+    private DateOnly? _popularityEnd;
+
+    protected override Task OnInitializedAsync()
+    {
+        // Конец периода не включается, поэтому по умолчанию берём завтрашний день: так видны сегодняшние заказы.
+        // API сравнивает границы периода с датами в UTC
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        _topStart = tomorrow.AddYears(-1);
+        _topEnd = tomorrow;
+        _popularityEnd = tomorrow;
+
+        return Task.WhenAll(LoadTopClientsAsync(), LoadTopSpenderAsync(), LoadLongestAsync(), LoadPopularityAsync());
+    }
+
+    private async Task LoadTopClientsAsync()
+    {
+        _topClients = null;
+
+        if (_topStart is not { } start || _topEnd is not { } end)
+        {
+            _topState.Fail("Укажите начало и конец периода.");
+            return;
+        }
+
+        if (start >= end)
+        {
+            _topState.Fail("Начало периода должно быть раньше конца.");
+            return;
+        }
+
+        await _topState.RunAsync(async () => _topClients = await Api.GetAsync<List<TopClientDto>>(
+            $"api/clients/top?start={DisplayFormat.QueryDate(start)}&end={DisplayFormat.QueryDate(end)}"));
+    }
+
+    private Task LoadTopSpenderAsync() => _spenderState.RunAsync(async () =>
+        _topSpender = await GetOrNullAsync<TopSpenderDto>("api/clients/top-spender"));
+
+    private Task LoadLongestAsync() => _longestState.RunAsync(async () =>
+        _longest = await GetOrNullAsync<LongestProcessingDto>("api/clients/longest-processing"));
+
+    private async Task LoadPopularityAsync()
+    {
+        _popularity = null;
+
+        if (_popularityEnd is not { } end)
+        {
+            _popularityState.Fail("Укажите дату окончания периода.");
+            return;
+        }
+
+        await _popularityState.RunAsync(async () => _popularity = await Api.GetAsync<CategoryPopularityDto>(
+            $"api/categories/popularity?end={DisplayFormat.QueryDate(end)}"));
+    }
+
+    // Код 404 в этих запросах означает, что подходящих заказов ещё нет, — это не ошибка
+    private async Task<T?> GetOrNullAsync<T>(string path) where T : class
+    {
+        try
+        {
+            return await Api.GetAsync<T>(path);
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+}

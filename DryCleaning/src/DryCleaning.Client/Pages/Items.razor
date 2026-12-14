@@ -1,0 +1,176 @@
+@page "/items"
+@inject ApiClient Api
+
+<PageTitle>Изделия — Химчистка</PageTitle>
+
+<header class="page-header">
+    <h1>Изделия</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">Добавить изделие</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@_list.IsBusy" @onclick="() => LoadAsync()">Обновить</button>
+    </div>
+</header>
+
+<div class="d-flex flex-wrap align-items-center gap-2">
+    <label for="category-filter">Категория</label>
+    <select id="category-filter" class="form-select w-auto" disabled="@_list.IsBusy"
+            @bind="_categoryFilter" @bind:after="ApplyFilterAsync">
+        <option value="0">Все</option>
+        @foreach (var category in _categories)
+        {
+            <option value="@category.CategoryId">@category.CategoryName</option>
+        }
+    </select>
+</div>
+
+<StatusMessage State="_list" />
+
+<DataTable Items="_items" IsLoading="_list.IsBusy" EmptyText="Изделий нет.">
+    <Header>
+        <th>№</th>
+        <th>Название</th>
+        <th>Материал</th>
+        <th>Категория</th>
+        <th>Цена чистки</th>
+        <th></th>
+    </Header>
+    <Row Context="item">
+        <td class="text-secondary">@item.ItemId</td>
+        <td>@item.Name</td>
+        <td>@item.Material</td>
+        <td>@item.Category.CategoryName</td>
+        <td class="text-nowrap">@DisplayFormat.Money(item.Category.Price)</td>
+        <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-icon" title="Изменить" aria-label="Изменить изделие @item.Name"
+                    @onclick="() => OpenEdit(item)"><Icon Name="edit" /></button>
+            <button type="button" class="btn btn-icon btn-icon-danger" title="Удалить" aria-label="Удалить изделие @item.Name"
+                    @onclick="() => _itemToDelete = item"><Icon Name="delete" /></button>
+        </td>
+    </Row>
+</DataTable>
+
+@if (_model is not null)
+{
+    <Modal Title="@(_editedId is null ? "Новое изделие" : "Изменение изделия")" OnClose="CloseForm">
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <div class="modal-body">
+                <StatusMessage State="_form" />
+                <div class="mb-2">
+                    <label class="form-label" for="item-name">Название</label>
+                    <InputText id="item-name" class="form-control" @bind-Value="_model.Name" />
+                    <div class="field-message"><ValidationMessage For="() => _model.Name" /></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="material">Материал</label>
+                    <InputText id="material" class="form-control" @bind-Value="_model.Material" />
+                    <div class="field-message"><ValidationMessage For="() => _model.Material" /></div>
+                </div>
+                <div>
+                    <label class="form-label" for="category">Категория</label>
+                    <InputSelect id="category" class="form-select" @bind-Value="_model.CategoryId">
+                        <option value="0">Выберите категорию</option>
+                        @foreach (var category in _categories)
+                        {
+                            <option value="@category.CategoryId">@category.CategoryName</option>
+                        }
+                    </InputSelect>
+                    <div class="field-message"><ValidationMessage For="() => _model.CategoryId" /></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Отмена</button>
+                <button type="submit" class="btn btn-primary" disabled="@_form.IsBusy">Сохранить</button>
+            </div>
+        </EditForm>
+    </Modal>
+}
+
+@if (_itemToDelete is not null)
+{
+    <ConfirmDialog Text="@($"Удалить изделие «{_itemToDelete.Name}»?")" IsBusy="_list.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="() => _itemToDelete = null" />
+}
+
+@code {
+    private readonly RequestState _list = new();
+    private readonly RequestState _form = new();
+
+    private List<ItemDto>? _items;
+    private List<ItemCategoryDto> _categories = [];
+    private ItemDto? _itemToDelete;
+    private ItemEditDto? _model;
+    private int? _editedId;
+
+    // 0 — показывать изделия всех категорий
+    private int _categoryFilter;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task<bool> LoadAsync(string? successMessage = null) => _list.RunAsync(async () =>
+    {
+        var categories = Api.GetAsync<List<ItemCategoryDto>>("api/categories");
+        var items = Api.GetAsync<List<ItemDto>>(_categoryFilter == 0
+            ? "api/items"
+            : $"api/categories/{_categoryFilter}/items");
+        await Task.WhenAll(categories, items);
+
+        _categories = [.. (await categories).OrderBy(category => category.CategoryName)];
+        _items = [.. (await items).OrderBy(item => item.Name).ThenBy(item => item.ItemId)];
+    }, successMessage);
+
+    private Task ApplyFilterAsync()
+    {
+        // Старый список не соответствует новому фильтру, поэтому убираем его до ответа сервера
+        _items = null;
+        return LoadAsync();
+    }
+
+    private void OpenCreate()
+    {
+        _form.Clear();
+        _editedId = null;
+        _model = new ItemEditDto { Name = string.Empty, Material = string.Empty, CategoryId = _categoryFilter };
+    }
+
+    private void OpenEdit(ItemDto item)
+    {
+        _form.Clear();
+        _editedId = item.ItemId;
+        _model = new ItemEditDto { Name = item.Name, Material = item.Material, CategoryId = item.Category.CategoryId };
+    }
+
+    private void CloseForm()
+    {
+        // Пока запрос выполняется, форма остаётся открытой, чтобы показать его результат
+        if (!_form.IsBusy)
+        {
+            _model = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var isNew = _editedId is null;
+        var saved = await _form.RunAsync(() => isNew
+            ? Api.PostAsync("api/items", _model)
+            : Api.PutAsync($"api/items/{_editedId}", _model));
+
+        if (saved)
+        {
+            CloseForm();
+            await LoadAsync(isNew ? "Изделие добавлено." : "Изделие изменено.");
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await _list.RunAsync(() => Api.DeleteAsync($"api/items/{_itemToDelete!.ItemId}"));
+        _itemToDelete = null;
+
+        if (deleted)
+        {
+            await LoadAsync("Изделие удалено.");
+        }
+    }
+}

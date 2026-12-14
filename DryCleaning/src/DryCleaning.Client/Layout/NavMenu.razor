@@ -1,0 +1,32 @@
+<div class="nav-header">
+    <a class="brand" href="">
+        <svg width="28" height="22" viewBox="8 8 24 20" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 12a2.5 2.5 0 1 1 3.6 2.2c-.7.3-1.1 1-1.1 1.7V17M20 17 9 25.2c-.8.6-.4 1.8.6 1.8h20.8c1 0 1.4-1.2.6-1.8L20 17Z" />
+        </svg>
+        Химчистка
+    </a>
+    <button type="button" title="Меню" aria-label="Меню" class="menu-button" @onclick="ToggleMenu">
+        <Icon Name="menu" />
+    </button>
+</div>
+
+<div class="@MenuCssClass nav-scrollable" @onclick="ToggleMenu">
+    <nav aria-label="Разделы">
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Главная</NavLink>
+        <NavLink class="nav-link" href="clients">Клиенты</NavLink>
+        <NavLink class="nav-link" href="categories">Категории</NavLink>
+        <NavLink class="nav-link" href="items">Изделия</NavLink>
+        <NavLink class="nav-link" href="orders">Заказы</NavLink>
+        <NavLink class="nav-link" href="analytics">Аналитика</NavLink>
+    </nav>
+</div>
+
+@code {
+    private bool _menuCollapsed = true;
+
+    private string? MenuCssClass => _menuCollapsed ? "collapse" : null;
+
+    // Кнопка меню видна только на узком экране, на широком меню открыто всегда
+    private void ToggleMenu() => _menuCollapsed = !_menuCollapsed;
+}

@@ -1,0 +1,265 @@
+@page "/orders"
+@inject ApiClient Api
+
+<PageTitle>Заказы — Химчистка</PageTitle>
+
+<header class="page-header">
+    <h1>Заказы</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">Добавить заказ</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@_list.IsBusy" @onclick="() => LoadAsync()">Обновить</button>
+    </div>
+</header>
+
+<div class="form-check mb-0">
+    <input id="in-progress" type="checkbox" class="form-check-input" disabled="@_list.IsBusy"
+           @bind="_onlyInProgress" @bind:after="ApplyFilterAsync" />
+    <label class="form-check-label" for="in-progress">Только в работе</label>
+</div>
+
+<StatusMessage State="_list" />
+
+<DataTable Items="_orders" IsLoading="_list.IsBusy" EmptyText="Заказов нет.">
+    <Header>
+        <th>№</th>
+        <th>Клиент</th>
+        <th>Изделие</th>
+        <th>Статус</th>
+        <th>Срок</th>
+        <th>Принят</th>
+        <th>Завершён</th>
+        <th></th>
+    </Header>
+    <Row Context="order">
+        <td class="text-secondary">@order.Id</td>
+        <td>@order.Client.FullName</td>
+        <td>@order.Item.Name</td>
+        <td><OrderStatusBadge Status="order.Status" /></td>
+        <td class="text-nowrap">@DisplayFormat.Days(order.ProcessingDays)</td>
+        <td>@DisplayFormat.Date(order.AcceptDate)</td>
+        <td>@DisplayFormat.Date(order.CompletedDate)</td>
+        <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-icon" title="Изменить" aria-label="Изменить заказ @order.Id"
+                    @onclick="() => OpenEdit(order)"><Icon Name="edit" /></button>
+            <button type="button" class="btn btn-icon btn-icon-danger" title="Удалить" aria-label="Удалить заказ @order.Id"
+                    @onclick="() => _orderToDelete = order"><Icon Name="delete" /></button>
+        </td>
+    </Row>
+</DataTable>
+
+@if (_model is not null)
+{
+    <Modal Title="@(_editedOrder is null ? "Новый заказ" : $"Изменение заказа № {_editedOrder.Id}")" OnClose="CloseForm">
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <div class="modal-body">
+                <StatusMessage State="_form" />
+                @if (_editedOrder is not null)
+                {
+                    <p class="text-secondary">Принят @DisplayFormat.DateAndTime(_editedOrder.AcceptDate)</p>
+                }
+                <div class="mb-2">
+                    <label class="form-label" for="client">Клиент</label>
+                    <InputSelect id="client" class="form-select" @bind-Value="_model.ClientId">
+                        <option value="0">Выберите клиента</option>
+                        @foreach (var client in _clients)
+                        {
+                            <option value="@client.ClientId">@client.FullName, @client.PhoneNumber</option>
+                        }
+                    </InputSelect>
+                    <div class="field-message"><ValidationMessage For="() => _model.ClientId" /></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="item">Изделие</label>
+                    <InputSelect id="item" class="form-select" @bind-Value="_model.ItemId">
+                        <option value="0">Выберите изделие</option>
+                        @foreach (var item in _items)
+                        {
+                            <option value="@item.ItemId">@item.Name, @item.Material</option>
+                        }
+                    </InputSelect>
+                    <div class="field-message"><ValidationMessage For="() => _model.ItemId" /></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="processing-days">Срок обработки, дней</label>
+                    <InputNumber id="processing-days" class="form-control" ParsingErrorMessage="Укажите срок целым числом" @bind-Value="_model.ProcessingDays" />
+                    <div class="field-message"><ValidationMessage For="() => _model.ProcessingDays" /></div>
+                </div>
+                @if (_editedOrder is not null)
+                {
+                    <div class="mb-2">
+                        <label class="form-label" for="status">Статус</label>
+                        <InputSelect id="status" class="form-select" @bind-Value="_model.Status" @bind-Value:after="UpdateCompletedDate">
+                            @foreach (var status in Enum.GetValues<OrderStatus>())
+                            {
+                                <option value="@status">@DisplayFormat.Name(status)</option>
+                            }
+                        </InputSelect>
+                        <div class="field-message"><ValidationMessage For="() => _model.Status" /></div>
+                    </div>
+                }
+                @if (IsFinished(_model.Status))
+                {
+                    <div>
+                        <label class="form-label" for="completed-date">Дата и время завершения</label>
+                        <InputDate id="completed-date" class="form-control" Type="InputDateType.DateTimeLocal"
+                                   ParsingErrorMessage="Укажите дату и время завершения" @bind-Value="_model.CompletedDate" />
+                        <div class="field-message"><ValidationMessage For="() => _model.CompletedDate" /></div>
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Отмена</button>
+                <button type="submit" class="btn btn-primary" disabled="@_form.IsBusy">Сохранить</button>
+            </div>
+        </EditForm>
+    </Modal>
+}
+
+@if (_orderToDelete is not null)
+{
+    <ConfirmDialog Text="@($"Удалить заказ № {_orderToDelete.Id} клиента «{_orderToDelete.Client.FullName}»?")" IsBusy="_list.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="() => _orderToDelete = null" />
+}
+
+@code {
+    private readonly RequestState _list = new();
+    private readonly RequestState _form = new();
+
+    private List<OrderDto>? _orders;
+    private List<ClientDto> _clients = [];
+    private List<ItemDto> _items = [];
+    private OrderDto? _orderToDelete;
+    private OrderDto? _editedOrder;
+
+    // Одна модель для создания и изменения. Дата завершения в ней хранится по местному времени, как её вводит пользователь
+    private OrderEditDto? _model;
+    private bool _onlyInProgress;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task<bool> LoadAsync(string? successMessage = null) => _list.RunAsync(async () =>
+    {
+        var orders = Api.GetAsync<List<OrderDto>>(_onlyInProgress ? "api/orders/in-progress" : "api/orders");
+        var clients = Api.GetAsync<List<ClientDto>>("api/clients");
+        var items = Api.GetAsync<List<ItemDto>>("api/items");
+        await Task.WhenAll(orders, clients, items);
+
+        // Новые заказы сверху, чтобы заказы генератора были видны сразу после обновления
+        _orders = [.. (await orders).OrderByDescending(order => order.AcceptDate).ThenByDescending(order => order.Id)];
+        _clients = [.. (await clients).OrderBy(client => client.FullName)];
+        _items = [.. (await items).OrderBy(item => item.Name)];
+    }, successMessage);
+
+    private Task ApplyFilterAsync()
+    {
+        // Старый список не соответствует новому фильтру, поэтому убираем его до ответа сервера
+        _orders = null;
+        return LoadAsync();
+    }
+
+    private void OpenCreate()
+    {
+        _form.Clear();
+        _editedOrder = null;
+        _model = new OrderEditDto { ClientId = 0, ItemId = 0, ProcessingDays = 1, Status = OrderStatus.Accepted };
+    }
+
+    private void OpenEdit(OrderDto order)
+    {
+        _form.Clear();
+        _editedOrder = order;
+        _model = new OrderEditDto
+        {
+            ClientId = order.Client.ClientId,
+            ItemId = order.Item.ItemId,
+            ProcessingDays = order.ProcessingDays,
+            Status = order.Status,
+            CompletedDate = order.CompletedDate?.ToLocalTime()
+        };
+    }
+
+    private void CloseForm()
+    {
+        // Пока запрос выполняется, форма остаётся открытой, чтобы показать его результат
+        if (!_form.IsBusy)
+        {
+            _model = null;
+        }
+    }
+
+    private static bool IsFinished(OrderStatus status) => status is OrderStatus.Completed or OrderStatus.Issued;
+
+    // Дата завершения есть только у выполненных и выданных заказов
+    private void UpdateCompletedDate()
+    {
+        if (IsFinished(_model!.Status))
+        {
+            _model.CompletedDate ??= DateTime.Now;
+        }
+        else
+        {
+            _model.CompletedDate = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var isNew = _editedOrder is null;
+        var saved = isNew ? await CreateAsync() : await UpdateAsync();
+
+        if (saved)
+        {
+            CloseForm();
+            await LoadAsync(isNew ? "Заказ добавлен." : "Заказ изменён.");
+        }
+    }
+
+    private Task<bool> CreateAsync() => _form.RunAsync(() => Api.PostAsync("api/orders", new OrderCreateDto
+    {
+        ClientId = _model!.ClientId,
+        ItemId = _model.ItemId,
+        ProcessingDays = _model.ProcessingDays
+    }));
+
+    private async Task<bool> UpdateAsync()
+    {
+        // API принимает дату завершения только с часовым поясом, поэтому переводим её в UTC
+        DateTime? completedDate = _model!.CompletedDate is { } localDate
+            ? DateTime.SpecifyKind(localDate, DateTimeKind.Local).ToUniversalTime()
+            : null;
+
+        // На эти ошибки API отвечает общим сообщением, поэтому проверяем их заранее
+        if (IsFinished(_model.Status) && completedDate is null)
+        {
+            _form.Fail("Укажите дату и время завершения заказа.");
+            return false;
+        }
+
+        if (completedDate < _editedOrder!.AcceptDate)
+        {
+            _form.Fail("Дата завершения не может быть раньше даты приёма.");
+            return false;
+        }
+
+        return await _form.RunAsync(() => Api.PutAsync($"api/orders/{_editedOrder.Id}", new OrderEditDto
+        {
+            ClientId = _model.ClientId,
+            ItemId = _model.ItemId,
+            ProcessingDays = _model.ProcessingDays,
+            Status = _model.Status,
+            CompletedDate = completedDate
+        }));
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await _list.RunAsync(() => Api.DeleteAsync($"api/orders/{_orderToDelete!.Id}"));
+        _orderToDelete = null;
+
+        if (deleted)
+        {
+            await LoadAsync("Заказ удалён.");
+        }
+    }
+}

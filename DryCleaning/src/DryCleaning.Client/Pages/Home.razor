@@ -1,0 +1,54 @@
+@page "/"
+@inject ApiClient Api
+
+<PageTitle>Химчистка</PageTitle>
+
+<h1>Главная</h1>
+
+<StatusMessage State="_state" />
+
+<div class="panel summary">
+    <a href="clients">
+        <span class="summary-label">Клиенты</span>
+        <span class="summary-value">@Counter(_clientCount)</span>
+    </a>
+    <a href="items">
+        <span class="summary-label">Изделия</span>
+        <span class="summary-value">@Counter(_itemCount)</span>
+    </a>
+    <a href="orders">
+        <span class="summary-label">Заказы в работе</span>
+        <span class="summary-value">@Counter(_inProgressCount)</span>
+    </a>
+</div>
+
+<h2 class="mt-2">Разделы</h2>
+<ul class="panel section-list">
+    <li><a href="clients">Клиенты</a> <span>Контакты и заказы каждого клиента</span></li>
+    <li><a href="categories">Категории</a> <span>Виды чистки и цены</span></li>
+    <li><a href="items">Изделия</a> <span>Вещи, которые принимает химчистка</span></li>
+    <li><a href="orders">Заказы</a> <span>Приём, смена статуса и выдача</span></li>
+    <li><a href="analytics">Аналитика</a> <span>Рейтинги клиентов и категорий</span></li>
+</ul>
+
+@code {
+    private readonly RequestState _state = new();
+
+    private int? _clientCount;
+    private int? _itemCount;
+    private int? _inProgressCount;
+
+    protected override Task OnInitializedAsync() => _state.RunAsync(async () =>
+    {
+        var clients = Api.GetAsync<List<ClientDto>>("api/clients");
+        var items = Api.GetAsync<List<ItemDto>>("api/items");
+        var inProgress = Api.GetAsync<List<OrderDto>>("api/orders/in-progress");
+        await Task.WhenAll(clients, items, inProgress);
+
+        _clientCount = (await clients).Count;
+        _itemCount = (await items).Count;
+        _inProgressCount = (await inProgress).Count;
+    });
+
+    private string Counter(int? value) => value?.ToString() ?? (_state.IsBusy ? "…" : "—");
+}

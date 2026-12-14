@@ -1,0 +1,92 @@
+@* Таблица с постраничным выводом *@
+@typeparam TItem
+
+@if (Items is null)
+{
+    @if (IsLoading)
+    {
+        <p class="text-secondary mb-0" role="status">Загрузка…</p>
+    }
+}
+else if (Items.Count == 0)
+{
+    <p class="text-secondary mb-0">@EmptyText</p>
+}
+else
+{
+    <div class="panel table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>@Header</tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Items.Skip((_page - 1) * PageSize).Take(PageSize))
+                {
+                    <tr @key="item">@Row(item)</tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (PageCount > 1)
+    {
+        <nav class="d-flex flex-wrap align-items-center gap-3" aria-label="Страницы таблицы">
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_page == 1)"
+                    @onclick="() => _page--">Назад</button>
+            <span>Страница @_page из @PageCount (всего записей: @Items.Count)</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_page == PageCount)"
+                    @onclick="() => _page++">Далее</button>
+        </nav>
+    }
+}
+
+@code {
+    private const int PageSize = 15;
+
+    private int _page = 1;
+    private IReadOnlyList<TItem>? _shownItems;
+
+    private int PageCount => Items is null ? 0 : (Items.Count + PageSize - 1) / PageSize;
+
+    /// <summary>
+    /// Записи таблицы или null, если они ещё не получены
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>
+    /// Ячейки заголовка
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Header { get; set; } = default!;
+
+    /// <summary>
+    /// Ячейки строки для одной записи
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> Row { get; set; } = default!;
+
+    /// <summary>
+    /// Записи загружаются
+    /// </summary>
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    /// <summary>
+    /// Текст вместо таблицы, когда записей нет
+    /// </summary>
+    [Parameter]
+    public string EmptyText { get; set; } = "Записей нет.";
+
+    /// <summary>
+    /// Возвращает таблицу на первую страницу, когда пришёл новый список
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_shownItems, Items))
+        {
+            _shownItems = Items;
+            _page = 1;
+        }
+    }
+}

@@ -1,0 +1,18 @@
+@* Сообщение о результате запроса: ошибка или успех *@
+
+@if (State.Error is not null)
+{
+    <div class="alert alert-danger" role="alert">@State.Error</div>
+}
+else if (State.Success is not null)
+{
+    <div class="alert alert-success" role="status">@State.Success</div>
+}
+
+@code {
+    /// <summary>
+    /// Состояние запроса, сообщение которого нужно показать
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RequestState State { get; set; } = default!;
+}

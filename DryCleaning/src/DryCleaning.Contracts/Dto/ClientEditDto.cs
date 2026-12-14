@@ -9,15 +9,15 @@ public class ClientEditDto
     /// <summary>
     /// Полное имя клиента
     /// </summary>
-    [Required]
-    [MaxLength(100)]
+    [Required(ErrorMessage = "Укажите полное имя клиента")]
+    [MaxLength(100, ErrorMessage = "Полное имя не должно быть длиннее 100 символов")]
     public required string FullName { get; set; }
 
     /// <summary>
     /// Номер телефона клиента
     /// </summary>
-    [Required]
-    [MaxLength(20)]
-    [Phone]
+    [Required(ErrorMessage = "Укажите номер телефона")]
+    [MaxLength(20, ErrorMessage = "Номер телефона не должен быть длиннее 20 символов")]
+    [Phone(ErrorMessage = "Некорректный номер телефона")]
     public required string PhoneNumber { get; set; }
 }

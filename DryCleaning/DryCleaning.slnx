@@ -6,6 +6,7 @@
     <Project Path="src/DryCleaning.ServiceDefaults/DryCleaning.ServiceDefaults.csproj" />
   </Folder>
   <Project Path="src/DryCleaning.Api/DryCleaning.Api.csproj" />
+  <Project Path="src/DryCleaning.Client/DryCleaning.Client.csproj" />
   <Project Path="src/DryCleaning.Domain/DryCleaning.Domain.csproj" />
   <Project Path="src/DryCleaning.Domain.Shared/DryCleaning.Domain.Shared.csproj" />
   <Project Path="src/DryCleaning.Contracts/DryCleaning.Contracts.csproj" />

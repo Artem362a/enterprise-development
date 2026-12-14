@@ -1,0 +1,62 @@
+.nav-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.625rem 1.25rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: #FFFFFF;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+    .brand svg {
+        color: var(--app-accent-light);
+    }
+
+.menu-button {
+    padding: 0.5rem;
+    border: 0;
+    background: none;
+    color: #FFFFFF;
+    line-height: 1;
+}
+
+nav {
+    padding-bottom: 0.75rem;
+}
+
+    nav ::deep a {
+        padding: 0.5rem 1.25rem;
+        color: var(--app-text-on-dark);
+    }
+
+    nav ::deep a:hover {
+        background-color: var(--app-dark-hover);
+        color: #FFFFFF;
+    }
+
+    nav ::deep a.active {
+        background-color: var(--app-dark-active);
+        color: #FFFFFF;
+    }
+
+@media (min-width: 768px) {
+    .nav-header {
+        padding: 1.75rem 1.25rem 1.25rem;
+    }
+
+    .menu-button {
+        display: none;
+    }
+
+    .nav-scrollable {
+        /* На широком экране меню не сворачивается */
+        display: block;
+    }
+}

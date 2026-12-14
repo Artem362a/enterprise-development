@@ -1,0 +1,154 @@
+@page "/categories"
+@inject ApiClient Api
+
+<PageTitle>Категории — Химчистка</PageTitle>
+
+<header class="page-header">
+    <h1>Категории</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">Добавить категорию</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@_list.IsBusy" @onclick="() => LoadAsync()">Обновить</button>
+    </div>
+</header>
+
+<StatusMessage State="_list" />
+
+<DataTable Items="_categories" IsLoading="_list.IsBusy" EmptyText="Категорий пока нет.">
+    <Header>
+        <th>№</th>
+        <th>Название</th>
+        <th>Вид чистки</th>
+        <th>Цена</th>
+        <th></th>
+    </Header>
+    <Row Context="category">
+        <td class="text-secondary">@category.CategoryId</td>
+        <td>@category.CategoryName</td>
+        <td>@DisplayFormat.Name(category.RecommendedCleaningType)</td>
+        <td class="text-nowrap">@DisplayFormat.Money(category.Price)</td>
+        <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-icon" title="Изменить" aria-label="Изменить категорию @category.CategoryName"
+                    @onclick="() => OpenEdit(category)"><Icon Name="edit" /></button>
+            <button type="button" class="btn btn-icon btn-icon-danger" title="Удалить" aria-label="Удалить категорию @category.CategoryName"
+                    @onclick="() => _categoryToDelete = category"><Icon Name="delete" /></button>
+        </td>
+    </Row>
+</DataTable>
+
+@if (_model is not null)
+{
+    <Modal Title="@(_editedId is null ? "Новая категория" : "Изменение категории")" OnClose="CloseForm">
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <div class="modal-body">
+                <StatusMessage State="_form" />
+                <div class="mb-2">
+                    <label class="form-label" for="category-name">Название</label>
+                    <InputText id="category-name" class="form-control" @bind-Value="_model.CategoryName" />
+                    <div class="field-message"><ValidationMessage For="() => _model.CategoryName" /></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="cleaning-type">Вид чистки</label>
+                    <InputSelect id="cleaning-type" class="form-select" @bind-Value="_model.RecommendedCleaningType">
+                        @foreach (var type in Enum.GetValues<CleaningType>())
+                        {
+                            <option value="@type">@DisplayFormat.Name(type)</option>
+                        }
+                    </InputSelect>
+                    <div class="field-message"><ValidationMessage For="() => _model.RecommendedCleaningType" /></div>
+                </div>
+                <div>
+                    <label class="form-label" for="price">Цена, ₽</label>
+                    <InputNumber id="price" class="form-control" step="0.01" ParsingErrorMessage="Укажите цену числом" @bind-Value="_model.Price" />
+                    <div class="field-message"><ValidationMessage For="() => _model.Price" /></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Отмена</button>
+                <button type="submit" class="btn btn-primary" disabled="@_form.IsBusy">Сохранить</button>
+            </div>
+        </EditForm>
+    </Modal>
+}
+
+@if (_categoryToDelete is not null)
+{
+    <ConfirmDialog Text="@($"Удалить категорию «{_categoryToDelete.CategoryName}»?")" IsBusy="_list.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="() => _categoryToDelete = null" />
+}
+
+@code {
+    private readonly RequestState _list = new();
+    private readonly RequestState _form = new();
+
+    private List<ItemCategoryDto>? _categories;
+    private ItemCategoryDto? _categoryToDelete;
+    private ItemCategoryEditDto? _model;
+    private int? _editedId;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task<bool> LoadAsync(string? successMessage = null) => _list.RunAsync(async () =>
+    {
+        var categories = await Api.GetAsync<List<ItemCategoryDto>>("api/categories");
+        _categories = [.. categories.OrderBy(category => category.CategoryName).ThenBy(category => category.CategoryId)];
+    }, successMessage);
+
+    private void OpenCreate()
+    {
+        _form.Clear();
+        _editedId = null;
+        _model = new ItemCategoryEditDto
+        {
+            CategoryName = string.Empty,
+            RecommendedCleaningType = CleaningType.DryCleaning,
+            Price = 0
+        };
+    }
+
+    private void OpenEdit(ItemCategoryDto category)
+    {
+        _form.Clear();
+        _editedId = category.CategoryId;
+        _model = new ItemCategoryEditDto
+        {
+            CategoryName = category.CategoryName,
+            RecommendedCleaningType = category.RecommendedCleaningType,
+            Price = category.Price
+        };
+    }
+
+    private void CloseForm()
+    {
+        // Пока запрос выполняется, форма остаётся открытой, чтобы показать его результат
+        if (!_form.IsBusy)
+        {
+            _model = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var isNew = _editedId is null;
+        var saved = await _form.RunAsync(() => isNew
+            ? Api.PostAsync("api/categories", _model)
+            : Api.PutAsync($"api/categories/{_editedId}", _model));
+
+        if (saved)
+        {
+            CloseForm();
+            await LoadAsync(isNew ? "Категория добавлена." : "Категория изменена.");
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await _list.RunAsync(() => Api.DeleteAsync($"api/categories/{_categoryToDelete!.CategoryId}"));
+        _categoryToDelete = null;
+
+        if (deleted)
+        {
+            await LoadAsync("Категория удалена.");
+        }
+    }
+}

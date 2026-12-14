@@ -10,14 +10,14 @@ public class ItemEditDto
     /// <summary>
     /// Название изделия
     /// </summary>
-    [Required]
-    [MaxLength(100)]
+    [Required(ErrorMessage = "Укажите название изделия")]
+    [MaxLength(100, ErrorMessage = "Название изделия не должно быть длиннее 100 символов")]
     public required string Name { get; set; }
     /// <summary>
     /// Материал изделия
     /// </summary>
-    [Required]
-    [MaxLength(100)]
+    [Required(ErrorMessage = "Укажите материал изделия")]
+    [MaxLength(100, ErrorMessage = "Материал изделия не должен быть длиннее 100 символов")]
     public required string Material { get; set; }
     /// <summary>
     /// Идентификатор категории изделия

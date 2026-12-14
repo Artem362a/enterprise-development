@@ -1,0 +1,56 @@
+@* Окно поверх страницы. Закрывается крестиком и клавишей Esc, но не щелчком мимо окна, чтобы не потерять введённые данные *@
+
+<div class="modal-backdrop show"></div>
+<div class="modal d-block" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1"
+     @ref="_modal" @onkeydown="CloseOnEscapeAsync">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5">@Title</h2>
+                <button type="button" class="btn-close" aria-label="Закрыть" @onclick="OnClose"></button>
+            </div>
+            @ChildContent
+        </div>
+    </div>
+</div>
+
+@code {
+    private ElementReference _modal;
+
+    /// <summary>
+    /// Заголовок окна
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Содержимое окна под заголовком
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>
+    /// Пользователь закрывает окно
+    /// </summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// Переводит фокус в открытое окно, чтобы в нём работала клавиша Esc
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _modal.FocusAsync();
+        }
+    }
+
+    private async Task CloseOnEscapeAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+}

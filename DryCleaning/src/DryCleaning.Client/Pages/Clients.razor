@@ -1,0 +1,133 @@
+@page "/clients"
+@inject ApiClient Api
+
+<PageTitle>Клиенты — Химчистка</PageTitle>
+
+<header class="page-header">
+    <h1>Клиенты</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">Добавить клиента</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@_list.IsBusy" @onclick="() => LoadAsync()">Обновить</button>
+    </div>
+</header>
+
+<StatusMessage State="_list" />
+
+<DataTable Items="_clients" IsLoading="_list.IsBusy" EmptyText="Клиентов пока нет.">
+    <Header>
+        <th>№</th>
+        <th>ФИО</th>
+        <th>Телефон</th>
+        <th></th>
+    </Header>
+    <Row Context="client">
+        <td class="text-secondary">@client.ClientId</td>
+        <td>@client.FullName</td>
+        <td class="text-nowrap">@client.PhoneNumber</td>
+        <td class="text-end text-nowrap">
+            <a class="align-middle me-2" href="clients/@client.ClientId/orders">Заказы</a>
+            <button type="button" class="btn btn-icon" title="Изменить" aria-label="Изменить клиента @client.FullName"
+                    @onclick="() => OpenEdit(client)"><Icon Name="edit" /></button>
+            <button type="button" class="btn btn-icon btn-icon-danger" title="Удалить" aria-label="Удалить клиента @client.FullName"
+                    @onclick="() => _clientToDelete = client"><Icon Name="delete" /></button>
+        </td>
+    </Row>
+</DataTable>
+
+@if (_model is not null)
+{
+    <Modal Title="@(_editedId is null ? "Новый клиент" : "Изменение клиента")" OnClose="CloseForm">
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <div class="modal-body">
+                <StatusMessage State="_form" />
+                <div class="mb-2">
+                    <label class="form-label" for="full-name">ФИО</label>
+                    <InputText id="full-name" class="form-control" @bind-Value="_model.FullName" />
+                    <div class="field-message"><ValidationMessage For="() => _model.FullName" /></div>
+                </div>
+                <div>
+                    <label class="form-label" for="phone">Телефон</label>
+                    <InputText id="phone" type="tel" class="form-control" placeholder="+7 900 000 0000" @bind-Value="_model.PhoneNumber" />
+                    <div class="field-message"><ValidationMessage For="() => _model.PhoneNumber" /></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Отмена</button>
+                <button type="submit" class="btn btn-primary" disabled="@_form.IsBusy">Сохранить</button>
+            </div>
+        </EditForm>
+    </Modal>
+}
+
+@if (_clientToDelete is not null)
+{
+    <ConfirmDialog Text="@($"Удалить клиента «{_clientToDelete.FullName}»?")" IsBusy="_list.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="() => _clientToDelete = null" />
+}
+
+@code {
+    private readonly RequestState _list = new();
+    private readonly RequestState _form = new();
+
+    private List<ClientDto>? _clients;
+    private ClientDto? _clientToDelete;
+    private ClientEditDto? _model;
+    private int? _editedId;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task<bool> LoadAsync(string? successMessage = null) => _list.RunAsync(async () =>
+    {
+        var clients = await Api.GetAsync<List<ClientDto>>("api/clients");
+        _clients = [.. clients.OrderBy(client => client.FullName).ThenBy(client => client.ClientId)];
+    }, successMessage);
+
+    private void OpenCreate()
+    {
+        _form.Clear();
+        _editedId = null;
+        _model = new ClientEditDto { FullName = string.Empty, PhoneNumber = string.Empty };
+    }
+
+    private void OpenEdit(ClientDto client)
+    {
+        _form.Clear();
+        _editedId = client.ClientId;
+        _model = new ClientEditDto { FullName = client.FullName, PhoneNumber = client.PhoneNumber };
+    }
+
+    private void CloseForm()
+    {
+        // Пока запрос выполняется, форма остаётся открытой, чтобы показать его результат
+        if (!_form.IsBusy)
+        {
+            _model = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var isNew = _editedId is null;
+        var saved = await _form.RunAsync(() => isNew
+            ? Api.PostAsync("api/clients", _model)
+            : Api.PutAsync($"api/clients/{_editedId}", _model));
+
+        if (saved)
+        {
+            CloseForm();
+            await LoadAsync(isNew ? "Клиент добавлен." : "Данные клиента изменены.");
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await _list.RunAsync(() => Api.DeleteAsync($"api/clients/{_clientToDelete!.ClientId}"));
+        _clientToDelete = null;
+
+        if (deleted)
+        {
+            await LoadAsync("Клиент удалён.");
+        }
+    }
+}

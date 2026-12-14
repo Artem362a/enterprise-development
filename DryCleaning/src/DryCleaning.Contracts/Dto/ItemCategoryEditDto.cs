@@ -9,8 +9,8 @@ public class ItemCategoryEditDto
     /// <summary>
     /// Название (имя) категории
     /// </summary>
-    [Required]
-    [MaxLength(50)]
+    [Required(ErrorMessage = "Укажите название категории")]
+    [MaxLength(50, ErrorMessage = "Название категории не должно быть длиннее 50 символов")]
     public required string CategoryName { get; set; }
     /// <summary>
     /// Рекомендованный тип очистки

@@ -1,0 +1,25 @@
+@* Иконка. Цвет берёт у текста, рядом с которым стоит *@
+
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch (Name)
+    {
+        case "menu":
+            <path d="M3 5h14M3 10h14M3 15h14" />
+            break;
+        case "edit":
+            <path d="m12.5 4.5 3 3-8 8h-3v-3Z" />
+            break;
+        case "delete":
+            <path d="M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" />
+            break;
+    }
+</svg>
+
+@code {
+    /// <summary>
+    /// Название иконки
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+}

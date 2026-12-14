@@ -1,0 +1,35 @@
+@* Подтверждение удаления записи *@
+
+<Modal Title="Подтверждение удаления" OnClose="OnCancel">
+    <div class="modal-body">@Text</div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" @onclick="OnCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" disabled="@IsBusy" @onclick="OnConfirm">Удалить</button>
+    </div>
+</Modal>
+
+@code {
+    /// <summary>
+    /// Вопрос пользователю
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Удаление уже выполняется
+    /// </summary>
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    /// <summary>
+    /// Пользователь подтвердил удаление
+    /// </summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>
+    /// Пользователь отказался от удаления
+    /// </summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnCancel { get; set; }
+}

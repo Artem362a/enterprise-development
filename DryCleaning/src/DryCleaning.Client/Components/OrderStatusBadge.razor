@@ -1,0 +1,21 @@
+@* Статус заказа с цветной меткой *@
+
+<span class="status @CssClass">@DisplayFormat.Name(Status)</span>
+
+@code {
+    /// <summary>
+    /// Статус заказа
+    /// </summary>
+    [Parameter, EditorRequired]
+    public OrderStatus Status { get; set; }
+
+    private string CssClass => Status switch
+    {
+        OrderStatus.Accepted => "status-accepted",
+        OrderStatus.InProgress => "status-in-progress",
+        OrderStatus.Completed => "status-completed",
+        OrderStatus.Issued => "status-issued",
+        OrderStatus.Cancelled => "status-cancelled",
+        _ => string.Empty
+    };
+}
